@@ -83,6 +83,7 @@
     };
 
     var rest = [];
+    var preAddr = [];   // name-ish lines sitting between the name and the address
     lines.forEach(function (raw) {
       var line = raw.trim();
       if (!line) return;
@@ -139,8 +140,11 @@
         stop.addr = text;
         return;
       }
-      if (!stop.addr && !isNoteish && !hasDigit(text) && rest.indexOf(line) === 0) {
-        stop.addr = text;
+      // A line with no number, before any address, is a second name or a
+      // contact — never the address, as long as a numbered line follows.
+      // ("ול: זוג / אבי חג׳בי / מנדלה מוכר ספרים 1/2" — אבי is a person.)
+      if (!stop.addr && !isNoteish) {
+        preAddr.push(text);
         return;
       }
       if (stop.addr && isAddrExtra && !isNoteish && text.length < 40) {
@@ -149,6 +153,17 @@
       }
       if (stop.notes.indexOf(text) === -1) stop.notes.push(text);
     });
+
+    if (preAddr.length) {
+      if (stop.addr) {
+        // the address was found further down, so these are names
+        stop.name = [stop.name].concat(preAddr).filter(Boolean).join(" · ");
+      } else {
+        // nothing numbered in the block: the first of them is the best address
+        stop.addr = preAddr.shift();
+        if (preAddr.length) stop.name = [stop.name].concat(preAddr).filter(Boolean).join(" · ");
+      }
+    }
 
     // "אהרון מסקין 24 (בית כנסת)" — the name itself is the address.
     if (!stop.addr && hasDigit(stop.name)) stop.addr = stop.name;

@@ -100,6 +100,21 @@ const cases = {
 050-0000018
 לנסות ליצור קשר בבוקר`,
 
+  "שם איש קשר בשורה נפרדת מעל הכתובת": `אוסף מ:
+תחנה דרומית
+הרימון 9
+050-0000030
+
+מעביר ל:
+דנה שלו
+האגוז 198/10 קומה 1
+050-0000031
+
+ול: זוג
+יוסי אלמוני
+שדרות הזורע 1/2 קרקע שער לבן
+רונית- 050-0000032`,
+
   "שורה מודגשת מעל השם + קוד מעלית": `אוסף מ:
 תחנה צפונית
 הנרקיס 48/2
@@ -175,6 +190,16 @@ expect("landline kept alongside mobile", d.stops[1].phones.length, 2);
 const e = parseList(cases["שורה מודגשת מעל השם + קוד מעלית"]);
 expect("emphasised line above the name is a warning", e.stops[2].warns[0], "מנה צמחונית");
 expect("name after the emphasised line", e.stops[2].name, "עדי רון");
+
+const f = parseList(cases["שם איש קשר בשורה נפרדת מעל הכתובת"]);
+// A line with no number, sitting between the name and the address, is a
+// person — not the address. Reading it as the address sent drivers to a
+// street chosen by a geocoder guessing at somebody's name.
+expect("a contact name is not read as the address", f.stops[2].addr, "שדרות הזורע 1/2 קרקע שער לבן");
+expect("both names are kept", f.stops[2].name, "זוג · יוסי אלמוני");
+expect("the flat is still part of the shown address", f.stops[1].addr, "האגוז 198/10 קומה 1");
+expect("every stop ended up with a numbered address",
+  f.stops.filter(function (x) { return !/\d/.test(x.addr); }).length, 0);
 
 console.log(failures ? "\n" + failures + " FAILURES" : "\nall green");
 process.exit(failures ? 1 : 0);

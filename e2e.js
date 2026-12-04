@@ -276,6 +276,37 @@ function check(label, cond, extra) {
   check("the diagram draws every stop", dotCount === 6, "dots=" + dotCount);
   check("the diagram renumbers after a reorder", dot5 === "5", "dot at index 4 reads " + dot5);
 
+
+  // --- navigation goes to the address, never to a looked-up coordinate ---
+  await page.evaluate(() => {
+    const o = JSON.parse(localStorage.getItem("maslul.v1"));
+    o.run.stops.forEach((s, i) => {
+      // a coordinate that is deliberately nowhere near the address
+      s.lat = 32.0 + i * 0.01; s.lng = 35.0 + i * 0.01; s.located = true;
+    });
+    o.run.stops[1].addr = "האגוז 198/10 קומה 1";
+    localStorage.setItem("maslul.v1", JSON.stringify(o));
+  });
+  await page.reload({ waitUntil: "load" });
+  await page.waitForTimeout(250);
+  const navs = await page.$$eval("#runList a[href*='waze.com']", els => els.map(a => decodeURIComponent(a.href)));
+  check("no Waze link navigates by coordinate", navs.every(h => h.indexOf("ll=") === -1), navs[0]);
+  check("Waze gets the street and number only",
+    navs.some(h => h.indexOf("q=האגוז 198, ") !== -1), navs.join(" | ").slice(0, 160));
+
+  // --- an address with no house number is flagged for the driver ---
+  await page.evaluate(() => {
+    const o = JSON.parse(localStorage.getItem("maslul.v1"));
+    o.run.stops[2].addr = "אבי אלמוני";
+    localStorage.setItem("maslul.v1", JSON.stringify(o));
+  });
+  await page.reload({ waitUntil: "load" });
+  await page.click("#editRun");
+  await page.waitForSelector("#reviewReady:not([hidden])");
+  const flagged = await page.$$eval("#reviewList .role", els => els.map(e => e.textContent));
+  check("an address with no house number is flagged",
+    flagged.some(t => t.indexOf("אין מספר בית") !== -1), flagged.join(" | "));
+
   check("no page errors", errors.length === 0, errors.slice(0, 3).join(" ;; "));
 
   await page.screenshot({ path: "shot-run.png", fullPage: false });
