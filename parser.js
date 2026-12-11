@@ -14,6 +14,9 @@
   var NOTE_RE = /(קוד|מעלית|אינטרקום|אין\s+טלפון|להתקשר|לתאם|ליצור\s+קשר|ביד|כתוב|בעלה|אשתו|איש\s+קשר|להשתדל|לנסות)/;
   // Only these open a line that can never be the address, even with a number in it.
   var PURE_NOTE_RE = /^\s*(אין|יש|כתוב|להתקשר|לתאם|לנסות|ליצור|להשתדל|למסור|רצוי|עדיף|איש\s+קשר|קוד|טל|נייד)/;
+  // A Hebrew address is words then a number ("גוש עציון 48"); a quantity is a
+  // number then words ("16 חלות"). That is enough to tell them apart.
+  var QTY_LINE_RE = /^\s*\d+\s*(\+\s*\d+\s*)?[^\d\s]/;
 
   function stripEmphasis(s) {
     return s.replace(/\*+/g, "").trim();
@@ -136,14 +139,14 @@
 
       // The first line after the name that carries a number is the address,
       // even when it also mentions a building code or a floor.
-      if (!stop.addr && hasDigit(text) && !PURE_NOTE_RE.test(text)) {
+      if (!stop.addr && hasDigit(text) && !PURE_NOTE_RE.test(text) && !QTY_LINE_RE.test(text)) {
         stop.addr = text;
         return;
       }
       // A line with no number, before any address, is a second name or a
       // contact — never the address, as long as a numbered line follows.
       // ("ול: זוג / אבי חג׳בי / מנדלה מוכר ספרים 1/2" — אבי is a person.)
-      if (!stop.addr && !isNoteish) {
+      if (!stop.addr && !isNoteish && !QTY_LINE_RE.test(text)) {
         preAddr.push(text);
         return;
       }
@@ -167,7 +170,15 @@
 
     // "אהרון מסקין 24 (בית כנסת)" — the name itself is the address.
     if (!stop.addr && hasDigit(stop.name)) stop.addr = stop.name;
-    if (!stop.addr && stop.notes.length) stop.addr = stop.notes.shift();
+    if (!stop.addr) {
+      // fall back to a note, but never to a line that is plainly a quantity
+      for (var z = 0; z < stop.notes.length; z++) {
+        if (!QTY_LINE_RE.test(stop.notes[z])) { stop.addr = stop.notes.splice(z, 1)[0]; break; }
+      }
+    }
+    // A business with no street address at all ("מאפיית מישייב") is still
+    // something a navigation app can find by name.
+    if (!stop.addr && stop.name) stop.addr = stop.name;
 
     return stop;
   }

@@ -100,6 +100,22 @@ const cases = {
 050-0000018
 לנסות ליצור קשר בבוקר`,
 
+  "כמויות צמודות לשורת האיסוף, בלי כתובת רחוב": `אוסף ממאפייה מרכזית
+2 לחמניות
+16 הגזות
+
+ומעביר ל:
+אלמוני – 12  הגזות
+רחוב התות 47
+
+דנה כהן - 2 לחמניות + 2 הגזות
+הברוש 48/2
+050-0000040
+
+גלי שדה - 2 הגזות
+הרדוף 13 קומה 1 דירה 3 קוד 1996#
+050-0000041`,
+
   "שם איש קשר בשורה נפרדת מעל הכתובת": `אוסף מ:
 תחנה דרומית
 הרימון 9
@@ -200,6 +216,16 @@ expect("both names are kept", f.stops[2].name, "זוג · יוסי אלמוני"
 expect("the flat is still part of the shown address", f.stops[1].addr, "האגוז 198/10 קומה 1");
 expect("every stop ended up with a numbered address",
   f.stops.filter(function (x) { return !/\d/.test(x.addr); }).length, 0);
+
+const g = parseList(cases["כמויות צמודות לשורת האיסוף, בלי כתובת רחוב"]);
+// In Hebrew an address is words then a number ("הברוש 48"); a quantity is a
+// number then words ("16 הגזות"). Without that distinction the first quantity
+// line became the pickup address.
+expect("a quantity line is never the address", g.stops[0].addr, "מאפייה מרכזית");
+expect("the quantities become the pickup checklist", g.stops[0].notes.join(" | "), "2 לחמניות | 16 הגזות");
+expect("a dash with no phone still splits the quantity", g.stops[1].qty, "12  הגזות");
+expect("a stop with no phone still has its address", g.stops[1].addr, "רחוב התות 47");
+expect("a quantity with a plus stays whole", g.stops[2].qty, "2 לחמניות + 2 הגזות");
 
 console.log(failures ? "\n" + failures + " FAILURES" : "\nall green");
 process.exit(failures ? 1 : 0);
